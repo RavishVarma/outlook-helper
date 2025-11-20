@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Email Refiner</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for professional look and scrollability */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .sidebar-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .content-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-bottom: 2rem; /* Extra space for scrolling */
+        }
+        textarea {
+            resize: none;
+            transition: all 0.2s;
+        }
+        /* Custom focus ring for form elements */
+        .custom-focus:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4); /* Blue focus ring */
+            border-color: #3b82f6;
+        }
+        /* Sparkle animation for new features */
+        @keyframes sparkle {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.1); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .sparkle-icon {
+            display: inline-block;
+            animation: sparkle 2s infinite ease-in-out;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'outlook-blue': '#0078d4',
+                        'outlook-light': '#deecf9',
+                        'outlook-dark': '#005a9e',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="sidebar-container text-gray-800">
+
+    <header class="p-4 bg-white shadow-md sticky top-0 z-10">
+        <h1 class="text-xl font-bold text-outlook-blue flex items-center gap-2">
+            <span>📧</span> Gemini Assistant
+        </h1>
+        <p class="text-xs text-gray-500 mt-1">AI-powered writing & analysis</p>
+    </header>
+
+    <main class="content-area p-4">
+        <div id="loading-overlay" class="hidden absolute inset-0 bg-white bg-opacity-90 flex items-center justify-center z-20 backdrop-blur-sm">
+            <div class="flex flex-col items-center p-4 bg-white rounded-lg shadow-xl border border-gray-200">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-outlook-blue mb-3"></div>
+                <p id="loading-text" class="text-sm font-medium text-outlook-blue">Working...</p>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <section class="mb-6">
+            <label for="email-input" class="block text-sm font-semibold mb-2 text-gray-700">1. Email Content</label>
+            <textarea
+                id="email-input"
+                rows="6"
+                class="w-full p-3 border border-gray-300 rounded-lg custom-focus text-sm"
+                placeholder="Paste your draft here (to refine) OR a received email (to extract tasks)..."
+            ></textarea>
+            
+            <!-- NEW: Smart Tools Toolbar -->
+            <div class="mt-3 grid grid-cols-3 gap-2">
+                <button onclick="runQuickAction('subject')" class="flex flex-col items-center justify-center p-2 bg-white border border-gray-200 rounded-md hover:bg-purple-50 hover:border-purple-200 transition group">
+                    <span class="text-lg mb-1 group-hover:scale-110 transition-transform">✨</span>
+                    <span class="text-xs font-medium text-gray-600 group-hover:text-purple-700">Subject Gen</span>
+                </button>
+                <button onclick="runQuickAction('todos')" class="flex flex-col items-center justify-center p-2 bg-white border border-gray-200 rounded-md hover:bg-green-50 hover:border-green-200 transition group">
+                    <span class="text-lg mb-1 group-hover:scale-110 transition-transform">✨</span>
+                    <span class="text-xs font-medium text-gray-600 group-hover:text-green-700">Extract Tasks</span>
+                </button>
+                <button onclick="runQuickAction('tone')" class="flex flex-col items-center justify-center p-2 bg-white border border-gray-200 rounded-md hover:bg-orange-50 hover:border-orange-200 transition group">
+                    <span class="text-lg mb-1 group-hover:scale-110 transition-transform">✨</span>
+                    <span class="text-xs font-medium text-gray-600 group-hover:text-orange-700">Check Tone</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Refinement Options Section -->
+        <section class="mb-6 border-t border-gray-200 pt-4">
+            <h2 class="text-sm font-semibold mb-3 text-gray-700">2. Refine Draft</h2>
+            
+            <!-- Compact Tabs for Refinement Mode -->
+            <div class="flex bg-gray-100 p-1 rounded-lg mb-3">
+                <button onclick="setTab('style')" id="tab-style" class="flex-1 py-1 text-xs font-medium rounded-md bg-white shadow-sm text-outlook-blue transition-all">Style & Tone</button>
+                <button onclick="setTab('edit')" id="tab-edit" class="flex-1 py-1 text-xs font-medium rounded-md text-gray-500 hover:text-gray-700 transition-all">Edits & Length</button>
+            </div>
+
+            <div id="panel-style" class="space-y-2">
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="professional" class="text-outlook-blue focus:ring-outlook-blue" checked>
+                    <span class="ml-2 text-sm text-gray-700">👔 Make Professional</span>
+                </label>
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="friendly" class="text-outlook-blue focus:ring-outlook-blue">
+                    <span class="ml-2 text-sm text-gray-700">👋 Soften / Friendly</span>
+                </label>
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="direct" class="text-outlook-blue focus:ring-outlook-blue">
+                    <span class="ml-2 text-sm text-gray-700">⚡ More Direct</span>
+                </label>
+            </div>
+
+            <div id="panel-edit" class="space-y-2 hidden">
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="grammar_only" class="text-outlook-blue focus:ring-outlook-blue">
+                    <span class="ml-2 text-sm text-gray-700">✅ Fix Grammar Only</span>
+                </label>
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="shorten" class="text-outlook-blue focus:ring-outlook-blue">
+                    <span class="ml-2 text-sm text-gray-700">✂️ Shorten 50%</span>
+                </label>
+                <label class="flex items-center p-2 border rounded-md hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="refinement-task" value="elaborate" class="text-outlook-blue focus:ring-outlook-blue">
+                    <span class="ml-2 text-sm text-gray-700">📝 Elaborate / Expand</span>
+                </label>
+            </div>
+
+            <button
+                id="refine-button"
+                onclick="triggerRefinement()"
+                class="w-full mt-4 py-2.5 bg-outlook-blue text-white font-semibold text-sm rounded-lg shadow hover:bg-outlook-dark transition duration-150 flex justify-center items-center gap-2"
+            >
+                <span>Reword Draft</span>
+            </button>
+        </section>
+
+        <!-- Output Section -->
+        <section class="flex-grow flex flex-col">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-sm font-semibold text-gray-700">3. Result</h2>
+                <button
+                    id="copy-button"
+                    onclick="copyResult()"
+                    class="text-xs text-outlook-blue font-medium px-3 py-1 bg-blue-50 rounded-full hover:bg-blue-100 transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled
+                >
+                    Copy Text
+                </button>
+            </div>
+            <div
+                id="result-output"
+                class="flex-grow min-h-[120px] p-4 bg-white border border-gray-300 rounded-lg shadow-inner whitespace-pre-wrap text-sm leading-relaxed overflow-y-auto"
+            >
+                <p class="text-gray-400 italic">Select a tool or click "Reword Draft" to see results here.</p>
+            </div>
+            <p id="error-message" class="mt-2 text-xs text-red-500 hidden font-medium"></p>
+        </section>
+
+    </main>
+
+    <script>
+        const API_MODEL = 'gemini-2.5-flash-preview-09-2025';
+        const apiKey = ""; // Canvas will provide this if needed
+
+        const emailInput = document.getElementById('email-input');
+        const resultOutput = document.getElementById('result-output');
+        const refineButton = document.getElementById('refine-button');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const errorMessage = document.getElementById('error-message');
+        const copyButton = document.getElementById('copy-button');
+
+        // Tab switching logic
+        function setTab(tabName) {
+            const styleBtn = document.getElementById('tab-style');
+            const editBtn = document.getElementById('tab-edit');
+            const stylePanel = document.getElementById('panel-style');
+            const editPanel = document.getElementById('panel-edit');
+
+            if (tabName === 'style') {
+                styleBtn.classList.replace('text-gray-500', 'text-outlook-blue');
+                styleBtn.classList.add('bg-white', 'shadow-sm');
+                editBtn.classList.replace('text-outlook-blue', 'text-gray-500');
+                editBtn.classList.remove('bg-white', 'shadow-sm');
+                stylePanel.classList.remove('hidden');
+                editPanel.classList.add('hidden');
+            } else {
+                editBtn.classList.replace('text-gray-500', 'text-outlook-blue');
+                editBtn.classList.add('bg-white', 'shadow-sm');
+                styleBtn.classList.replace('text-outlook-blue', 'text-gray-500');
+                styleBtn.classList.remove('bg-white', 'shadow-sm');
+                editPanel.classList.remove('hidden');
+                stylePanel.classList.add('hidden');
+            }
+        }
+
+        // Retry Logic
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) return response;
+                    if (response.status === 429 && i < maxRetries - 1) {
+                        await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                        continue;
+                    }
+                    throw new Error(`Status: ${response.status}`);
+                } catch (e) {
+                    if (i === maxRetries - 1) throw e;
+                    await new Promise(r => setTimeout(r, 1000));
+                }
+            }
+        }
+
+        // Main API Handler
+        async function callGemini(systemInstruction, userText, loadingMsg = "Processing...") {
+            errorMessage.classList.add('hidden');
+            loadingText.textContent = loadingMsg;
+            loadingOverlay.classList.remove('hidden');
+            copyButton.disabled = true;
+            refineButton.disabled = true;
+
+            if (!userText.trim()) {
+                loadingOverlay.classList.add('hidden');
+                refineButton.disabled = false;
+                errorMessage.textContent = "Please enter some text first.";
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${API_MODEL}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: userText }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+            };
+
+            try {
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    resultOutput.innerHTML = text.replace(/\n/g, '<br>'); // Basic formatting
+                    copyButton.disabled = false;
+                } else {
+                    throw new Error("No content generated.");
+                }
+            } catch (error) {
+                console.error("API Error:", error);
+                errorMessage.textContent = "Something went wrong. Please try again.";
+                errorMessage.classList.remove('hidden');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+                refineButton.disabled = false;
+            }
+        }
+
+        // Quick Actions (The "Sparkle" Features)
+        function runQuickAction(type) {
+            const text = emailInput.value;
+            let instruction = "";
+            let loadingMsg = "";
+
+            switch (type) {
+                case 'subject':
+                    loadingMsg = "Generating Subject Lines...";
+                    instruction = "You are a professional email subject line generator. Based on the provided email body, generate 3 distinct subject line options: 1) Descriptive and Formal, 2) Short and Punchy, 3) Urgent/Action-Oriented. Output them as a numbered list. Do not include any other text.";
+                    break;
+                case 'todos':
+                    loadingMsg = "Extracting Action Items...";
+                    instruction = "You are a personal assistant. Analyze the provided email text and extract all action items, tasks, or requests. Format them as a clean bulleted list (using '• '). If deadlines are mentioned, include them in bold. If no clear tasks are found, summarize the key takeaway.";
+                    break;
+                case 'tone':
+                    loadingMsg = "Analyzing Tone...";
+                    instruction = "You are a communication coach. Analyze the tone of the provided email draft. 1) Identify the primary tone (e.g., Aggressive, Passive, Professional, Warm). 2) Provide a 1-sentence critique. 3) If the tone is negative, provide a suggestion on how to improve it. Keep the response brief and helpful.";
+                    break;
+            }
+            
+            callGemini(instruction, text, loadingMsg);
+        }
+
+        // Standard Refinement
+        function triggerRefinement() {
+            const selectedTask = document.querySelector('input[name="refinement-task"]:checked')?.value;
+            const text = emailInput.value;
+            let instruction = "";
+
+            switch (selectedTask) {
+                case 'professional':
+                    instruction = "Rewrite the email to be highly concise, formal, and professional. Remove filler.";
+                    break;
+                case 'friendly':
+                    instruction = "Rewrite the email to be warm, friendly, and approachable but professional.";
+                    break;
+                case 'direct':
+                    instruction = "Aggressively edit for brevity. Remove all filler words. Keep only facts/actions.";
+                    break;
+                case 'grammar_only':
+                    instruction = "Correct grammar, spelling, and punctuation only. Do not change tone or style.";
+                    break;
+                case 'shorten':
+                    instruction = "Shorten the text by 50% while keeping the core message.";
+                    break;
+                case 'elaborate':
+                    instruction = "Expand this into a full, polite email with context and standard pleasantries.";
+                    break;
+            }
+            
+            callGemini(instruction + " Return only the email body.", text, "Refining Draft...");
+        }
+
+        function copyResult() {
+            const text = resultOutput.innerText; // Use innerText to get clean newlines
+            if (!text) return;
+            
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            
+            const originalText = copyButton.innerText;
+            copyButton.innerText = "Copied!";
+            setTimeout(() => copyButton.innerText = originalText, 2000);
+        }
+
+    </script>
+</body>
+</html>
